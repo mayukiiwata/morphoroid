@@ -78,9 +78,16 @@
   .game-head { display: flex; justify-content: space-between; padding: 8px 12px; font-size: 13px; color: var(--sub); }
   .game-head #score { color: #ffb3dc; font-weight: 700; }
   #game { display: block; width: 100%; height: 220px; touch-action: none; }
-  .info-btn { position: absolute; top: 10px; left: 10px; z-index: 5; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line);
-    background: rgba(0,0,0,.45); color: var(--ink); font-size: 12px; font-family: inherit; backdrop-filter: blur(6px); }
-  .share-btn { left: auto; right: 10px; }
+  .info-btn { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px 8px 10px; border-radius: 999px; border: 1.5px solid transparent;
+    background: linear-gradient(#15102f, #15102f) padding-box, var(--grad) border-box;
+    color: #fff; font-size: 12.5px; font-weight: 700; font-family: inherit; letter-spacing: .02em;
+    box-shadow: 0 0 14px rgba(224,85,155,.4), 0 0 28px rgba(139,92,246,.2); transition: transform .12s; }
+  .info-btn svg { width: 17px; height: 17px; flex: none; color: #ffb3dc; filter: drop-shadow(0 0 4px rgba(255,122,192,.8)); }
+  .info-btn:active { transform: scale(.94); }
+  .share-btn { left: auto; right: 10px; background: var(--grad); border: 0; padding: 9.5px 15px 9.5px 12px;
+    box-shadow: 0 0 16px rgba(224,85,155,.6), 0 0 34px rgba(139,92,246,.35); }
+  .share-btn svg { color: #fff; filter: drop-shadow(0 0 3px rgba(255,255,255,.7)); }
   header { padding-top: 44px !important; }
   .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(5,4,15,.75); display: flex; align-items: flex-end; justify-content: center; }
   .sheet-body { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #120f26; border: 1px solid var(--line);
@@ -100,8 +107,8 @@
 </head>
 <body>
 
-<button class="info-btn share-btn" id="shareApp">↗ 友だちに教える</button>
-<button class="info-btn" id="infoBtn" aria-label="モーフォロイドの使い方">ⓘ モーフォロイドの使い方</button>
+<button class="info-btn share-btn" id="shareApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span class="lbl">友だちに教える</span></button>
+<button class="info-btn" id="infoBtn" aria-label="モーフォロイドの使い方"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg><span>モーフォロイドの使い方</span></button>
 <div class="sheet" id="info" hidden>
   <div class="sheet-body">
     <h2>モーフォロイドの使い方</h2>
@@ -625,8 +632,9 @@ $('shareApp').onclick = async () => {
   if (navigator.share) { try { await navigator.share({ title: 'Morphoroid', text, url }); } catch (e) {} return; }
   try {
     await navigator.clipboard.writeText(text + '\n' + url);
-    $('shareApp').textContent = '✓ コピーしました';
-    setTimeout(() => { $('shareApp').textContent = '↗ 友だちに教える'; }, 2000);
+    const lbl = $('shareApp').querySelector('.lbl');
+    lbl.textContent = 'コピーしました！';
+    setTimeout(() => { lbl.textContent = '友だちに教える'; }, 2000);
   } catch (e) { prompt('このURLを送ってください', url); }
 };
 
