@@ -71,6 +71,10 @@
   .note a { color: var(--pink); font-weight: 700; }
   .keyok { max-width: 520px; margin: 0 auto 12px; font-size: 12px; color: var(--sub); text-align: center; }
   .keyok button { border: 0; background: none; color: var(--pink); font-size: 12px; text-decoration: underline; font-family: inherit; }
+  .game-wrap { margin-top: 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: rgba(0,0,0,.35); }
+  .game-head { display: flex; justify-content: space-between; padding: 8px 12px; font-size: 13px; color: var(--sub); }
+  .game-head #score { color: #ffb3dc; font-weight: 700; }
+  #game { display: block; width: 100%; height: 220px; touch-action: none; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -124,6 +128,10 @@
   <p class="lead" id="workLead">数分かかります。画面を開いたままお待ちください</p>
   <div class="bar"><div id="barFill"></div></div>
   <div id="workGrid" class="grid"></div>
+  <div class="game-wrap" id="gameWrap" hidden>
+    <div class="game-head"><span>待つ間に光をタップ！</span><span id="score"></span></div>
+    <canvas id="game"></canvas>
+  </div>
   <canvas id="cv"></canvas>
   <div id="log"></div>
   <button class="btn ghost" id="back" hidden>戻ってやり直す</button>
@@ -323,10 +331,51 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !$('working').hidden) keepAwake(true);
 });
 
+// ---------- 待ち時間ミニゲーム ----------
+const game = (() => {
+  const cv = $('game'), ctx = cv.getContext('2d');
+  const COLORS = ['#ff9a4d', '#ff6fb5', '#b07cff', '#4fd8ff'];
+  let orbs = [], sparks = [], score = 0, best = 0, run = false, last = 0, spawn = 0;
+  try { best = +localStorage.getItem('morphBest') || 0; } catch (e) {}
+  const label = () => $('score').textContent = `スコア ${score}　ベスト ${best}`;
+  function size() { const r = devicePixelRatio || 1; cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r; ctx.setTransform(r, 0, 0, r, 0, 0); }
+  function loop(t) {
+    if (!run) return;
+    const dt = Math.min(50, t - (last || t)) / 1000; last = t;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    spawn -= dt;
+    if (spawn <= 0) {
+      spawn = Math.max(0.35, 1 - score * 0.02);
+      orbs.push({ x: 20 + Math.random() * (W - 40), y: H + 20, r: 14 + Math.random() * 10,
+                  v: 50 + Math.random() * 40 + score * 2, c: COLORS[Math.random() * 4 | 0] });
+    }
+    ctx.clearRect(0, 0, W, H);
+    orbs = orbs.filter(o => (o.y -= o.v * dt) > -30);
+    for (const o of orbs) { ctx.shadowBlur = 18; ctx.shadowColor = o.c; ctx.fillStyle = o.c; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill(); }
+    sparks = sparks.filter(sp => (sp.life -= dt) > 0);
+    for (const sp of sparks) { sp.x += sp.vx * dt; sp.y += sp.vy * dt; ctx.globalAlpha = sp.life * 2; ctx.fillStyle = sp.c; ctx.fillRect(sp.x, sp.y, 3, 3); }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    requestAnimationFrame(loop);
+  }
+  cv.addEventListener('pointerdown', e => {
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    const i = orbs.findIndex(o => Math.hypot(o.x - x, o.y - y) < o.r + 12);
+    if (i < 0) return;
+    const o = orbs.splice(i, 1)[0]; score++;
+    if (score > best) { best = score; try { localStorage.setItem('morphBest', best); } catch (e) {} }
+    for (let k = 0; k < 14; k++) { const a = Math.random() * 7, sp = 60 + Math.random() * 120; sparks.push({ x: o.x, y: o.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5, c: o.c }); }
+    label();
+  });
+  return {
+    start() { orbs = []; sparks = []; score = 0; last = 0; spawn = 0; label(); $('gameWrap').hidden = false; size(); if (!run) { run = true; requestAnimationFrame(loop); } },
+    stop() { run = false; $('gameWrap').hidden = true; }
+  };
+})();
+
 // ---------- 実行 ----------
 $('go').onclick = async () => {
   try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
-  show('working'); keepAwake(true);
+  show('working'); keepAwake(true); game.start();
   $('log').textContent = ''; $('back').hidden = true; $('cv').style.display = 'none';
   $('workTitle').textContent = 'AIが動画をつくっています';
   $('workLead').textContent = '数分かかります。画面を開いたままお待ちください';
@@ -356,7 +405,7 @@ $('go').onclick = async () => {
     clips = await Promise.all(pairs.map((p, i) => falClip(p, i, list[i + 1], els[i], () => tick(i, 1), tick)));
   } catch (err) { return fail(err.message); }
 
-  phase = 'join'; stopTimer();
+  phase = 'join'; stopTimer(); game.stop();
   $('workTitle').textContent = '仕上げ中…';
   $('workLead').textContent = 'つなげて文字を入れています（もうすぐです）';
   try {
@@ -377,7 +426,7 @@ function fail(msg) {
   $('workLead').textContent = '';
   log(msg + '\n（APIキーやクレジット残高を確認してください）');
   $('back').hidden = false;
-  keepAwake(false); stopTimer();
+  keepAwake(false); stopTimer(); game.stop();
 }
 
 $('back').onclick = () => show('setup');
