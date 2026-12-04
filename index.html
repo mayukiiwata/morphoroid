@@ -295,7 +295,7 @@ async function falClip(p, i, next, el, onDone, onTick) {
       : `${STATUS_JA[st.status] || st.status} ${sec}秒`);
     if (onTick && st.status === 'IN_PROGRESS') onTick(i, Math.min(0.9, sec / (isKling() ? 150 : 90)));
     if (st.status === 'COMPLETED') break;
-    if (st.status === 'FAILED' || st.error) {
+    if (st.status === 'FAILED') {
       let why = st.error || '';
       try { why = JSON.stringify((await (await fetch2(q.response_url)).json()).detail || why); } catch (e) {}
       throw new Error(`${i + 1}→${i + 2}の生成に失敗しました\n詳細: ${String(why).slice(0, 300)}`);
@@ -303,7 +303,7 @@ async function falClip(p, i, next, el, onDone, onTick) {
   }
   const result = await (await fetch2(q.response_url)).json();
   const url = result.video && result.video.url;
-  if (!url) throw new Error(`${i + 1}→${i + 2}の動画が見つかりません`);
+  if (!url) throw new Error(`${i + 1}→${i + 2}の動画が見つかりません\n詳細: ${JSON.stringify(result.detail || result).slice(0, 300)}`);
   const blobUrl = URL.createObjectURL(await (await fetch(url)).blob());
   el.innerHTML = `<video src="${blobUrl}" muted loop autoplay playsinline></video><span class="no">${i + 1}→${i + 2}</span><div class="st">完成</div>`;
   onDone();
