@@ -80,6 +80,7 @@
   #game { display: block; width: 100%; height: 220px; touch-action: none; }
   .info-btn { position: absolute; top: 10px; left: 10px; z-index: 5; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line);
     background: rgba(0,0,0,.45); color: var(--ink); font-size: 12px; font-family: inherit; backdrop-filter: blur(6px); }
+  .share-btn { left: auto; right: 10px; }
   header { padding-top: 44px !important; }
   .sheet { position: fixed; inset: 0; z-index: 20; background: rgba(5,4,15,.75); display: flex; align-items: flex-end; justify-content: center; }
   .sheet-body { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #120f26; border: 1px solid var(--line);
@@ -99,6 +100,7 @@
 </head>
 <body>
 
+<button class="info-btn share-btn" id="shareApp">↗ 友だちに教える</button>
 <button class="info-btn" id="infoBtn" aria-label="モーフォロイドの使い方">ⓘ モーフォロイドの使い方</button>
 <div class="sheet" id="info" hidden>
   <div class="sheet-body">
@@ -607,6 +609,18 @@ async function joinClips(urls) {
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
   return new File(chunks, `morphoroid.${ext}`, { type: mime.split(';')[0] });
 }
+
+// ---------- 友だちに教える ----------
+$('shareApp').onclick = async () => {
+  const url = 'https://morphoroid.vercel.app';
+  const text = '写真をえらぶだけで、AIが写真と写真をぬるっとつないだ動画を作ってくれるアプリ「モーフォロイド」';
+  if (navigator.share) { try { await navigator.share({ title: 'Morphoroid', text, url }); } catch (e) {} return; }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    $('shareApp').textContent = '✓ コピーしました';
+    setTimeout(() => { $('shareApp').textContent = '↗ 友だちに教える'; }, 2000);
+  } catch (e) { prompt('このURLを送ってください', url); }
+};
 
 // ---------- 使い方 ----------
 $('infoBtn').onclick = () => { $('info').hidden = false; };
