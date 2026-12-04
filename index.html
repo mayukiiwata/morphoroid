@@ -104,6 +104,8 @@
   .cmp th { color: #ffb3dc; }
   .credit { text-align: center; font-size: 11px; letter-spacing: .12em; color: var(--sub); margin: 26px 0 8px; }
   .credit a { color: #ffb3dc; text-decoration: none; font-weight: 700; }
+  .thumb .mv { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; justify-content: space-between; }
+  .thumb .mv button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 22px; line-height: 1; padding-bottom: 3px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -306,8 +308,13 @@ function renderThumbs() {
   const g = $('thumbs'); g.innerHTML = '';
   photos.forEach((p, i) => {
     const el = document.createElement('div'); el.className = 'thumb';
-    el.innerHTML = `<img src="${p.dataUrl}"><span class="no">${i + 1}</span><button class="del" aria-label="削除">×</button>`;
+    el.innerHTML = `<img src="${p.dataUrl}"><span class="no">${i + 1}</span><button class="del" aria-label="削除">×</button>`
+      + `<div class="mv">${i > 0 ? '<button class="l" aria-label="前へ">‹</button>' : '<span></span>'}${i < photos.length - 1 ? '<button class="r" aria-label="後ろへ">›</button>' : ''}</div>`;
     el.querySelector('.del').onclick = () => { photos.splice(i, 1); renderThumbs(); };
+    // 順番の入れ替え（隣と交換）
+    const swap = j => { [photos[i], photos[j]] = [photos[j], photos[i]]; renderThumbs(); };
+    if (el.querySelector('.l')) el.querySelector('.l').onclick = () => swap(i - 1);
+    if (el.querySelector('.r')) el.querySelector('.r').onclick = () => swap(i + 1);
     g.appendChild(el);
   });
   const add = document.createElement('label');
