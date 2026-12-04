@@ -8,3 +8,5 @@
 ## Vercelに公開
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/mayukiiwata/morphoroid)
+
+公開URL: Vercelで自動デプロイ
