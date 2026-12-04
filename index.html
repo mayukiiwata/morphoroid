@@ -290,7 +290,11 @@ async function falClip(p, i, next, el, onDone) {
     const st = await (await fetch2(q.status_url)).json();
     status(STATUS_JA[st.status] || st.status);
     if (st.status === 'COMPLETED') break;
-    if (st.status === 'FAILED' || st.error) throw new Error(`${i + 1}→${i + 2}の生成に失敗しました`);
+    if (st.status === 'FAILED' || st.error) {
+      let why = st.error || '';
+      try { why = JSON.stringify((await (await fetch2(q.response_url)).json()).detail || why); } catch (e) {}
+      throw new Error(`${i + 1}→${i + 2}の生成に失敗しました\n詳細: ${String(why).slice(0, 300)}`);
+    }
   }
   const result = await (await fetch2(q.response_url)).json();
   const url = result.video && result.video.url;
