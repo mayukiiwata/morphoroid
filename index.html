@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f6">
+<title>Morphoroid</title>
+<style>
+  :root {
+    --grad: linear-gradient(135deg, #ffa94d 0%, #e0559b 100%);
+    --ink: #2b2d42; --sub: #8a8d9f; --bg: #faf8f6; --card: #fff; --line: #ece8e4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; padding-bottom: 140px; }
+  header { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px 16px 6px; }
+  header .mark { width: 30px; height: 22px; border-radius: 6px; background: var(--grad); position: relative; }
+  header .mark::after { content: ""; position: absolute; inset: 4px; border-radius: 3px; background: var(--bg); opacity: .85; }
+  header span { font-weight: 700; font-size: 22px; letter-spacing: .02em; }
+  .tagline { text-align: center; color: var(--sub); font-size: 13px; margin: 0 0 12px; }
+  main, section.view { max-width: 520px; margin: 0 auto; padding: 0 14px; }
+  .card { background: var(--card); border-radius: 18px; padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(43,45,66,.06); }
+  .step { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; margin-bottom: 12px; }
+  .step .num { width: 26px; height: 26px; border-radius: 50%; background: var(--grad); color: #fff;
+    display: grid; place-items: center; font-size: 14px; flex: none; }
+  .step small { font-weight: 400; color: var(--sub); font-size: 12px; margin-left: auto; text-align: right; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .thumb { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #f1ede9; }
+  .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .no { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.55); color: #fff;
+    font-size: 11px; padding: 2px 7px; border-radius: 10px; }
+  .thumb .del { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%;
+    background: rgba(0,0,0,.55); color: #fff; font-size: 16px; line-height: 1; }
+  .thumb .st { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; font-size: 11px; color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+  .add { aspect-ratio: 1; border-radius: 12px; border: 2px dashed #e2b7c9; color: #d0588f; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .add b { font-size: 30px; line-height: 1; margin-bottom: 4px; }
+  .add.big { grid-column: 1 / -1; aspect-ratio: auto; padding: 34px 0; font-size: 15px; }
+  input[type=text], input[type=password], textarea { width: 100%; font-size: 16px; padding: 12px 14px;
+    border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-family: inherit; }
+  input:focus, textarea:focus { outline: none; border-color: #e0559b; }
+  .chips { display: flex; gap: 8px; margin-top: 10px; }
+  .chips button { flex: 1; padding: 10px 0; border-radius: 10px; border: 1.5px solid var(--line); background: #fff;
+    font-size: 14px; color: var(--ink); font-family: inherit; }
+  .chips button.on { border-color: #e0559b; background: #fdf0f6; color: #c43d7f; font-weight: 700; }
+  .chips-label { font-size: 12px; color: var(--sub); margin-top: 12px; }
+  details.card summary { font-size: 14px; color: var(--sub); cursor: pointer; }
+  details label { display: block; font-size: 12px; color: var(--sub); margin: 12px 0 4px; }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--bg) 30%); }
+  .bottom > * { max-width: 520px; margin-left: auto; margin-right: auto; }
+  .btn { display: block; width: 100%; padding: 17px; border: 0; border-radius: 16px; background: var(--grad);
+    color: #fff; font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; font-family: inherit;
+    box-shadow: 0 6px 18px rgba(224,85,155,.3); }
+  .btn:disabled { background: #d9d4cf; box-shadow: none; }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; margin-top: 10px; }
+  .hint { text-align: center; font-size: 12px; color: var(--sub); margin-top: 8px; }
+  .view h2 { text-align: center; font-size: 20px; margin: 18px 0 6px; }
+  .view p.lead { text-align: center; color: var(--sub); font-size: 13px; margin: 0 0 16px; }
+  .bar { height: 8px; background: #efe9e4; border-radius: 4px; overflow: hidden; margin-bottom: 16px; }
+  .bar div { height: 100%; width: 0; background: var(--grad); transition: width .6s; }
+  #cv { width: 100%; border-radius: 14px; margin-top: 12px; display: none; background: #000; }
+  #log { font-size: 12px; color: #c43d7f; white-space: pre-wrap; margin-top: 10px; text-align: center; }
+  #resultVideo { width: 100%; border-radius: 16px; background: #000; display: block; margin-bottom: 14px; }
+  .note { font-size: 13px; color: var(--sub); line-height: 1.6; margin: 0 0 10px; }
+  .note a { color: #c43d7f; font-weight: 700; }
+  .keyok { max-width: 520px; margin: 0 auto 12px; font-size: 12px; color: var(--sub); text-align: center; }
+  .keyok button { border: 0; background: none; color: #c43d7f; font-size: 12px; text-decoration: underline; font-family: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header><div class="mark"></div><span>morphoroid</span></header>
+<p class="tagline">写真をえらぶだけで、AIがぬるっとつなぐ動画に</p>
+
+<!-- ① 入力画面 -->
+<main id="setup">
+  <div class="card" id="keyCard">
+    <div class="step"><span class="num">0</span>はじめに：APIキー<small>最初の1回だけ</small></div>
+    <p class="note">動画づくりの料金は、あなたのfal.aiアカウントから支払われます。<br>
+      <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.aiでキーを作る →</a>（クレジットのチャージも必要です）</p>
+    <input type="password" id="key" placeholder="ここにAPIキーを貼る" autocomplete="off">
+    <button class="btn ghost" id="saveKey">保存する</button>
+  </div>
+  <div class="keyok" id="keyOk" hidden>APIキー設定済み（このスマホに保存）<button id="editKey">変更</button></div>
+
+  <div class="card">
+    <div class="step"><span class="num">1</span>写真をえらぶ<small>2枚以上<br>選んだ順につながります</small></div>
+    <div id="thumbs" class="grid"></div>
+    <input type="file" id="files" accept="image/*" multiple hidden>
+  </div>
+
+  <div class="card">
+    <div class="step"><span class="num">2</span>メッセージ<small>なくてもOK</small></div>
+    <input type="text" id="msg" placeholder="例：誕生日おめでとう！">
+    <div class="chips-label">文字の位置</div>
+    <div class="chips" id="posChips">
+      <button data-v="0.18">上</button><button data-v="0.55" class="on">中央</button><button data-v="0.92">下</button>
+    </div>
+    <input type="hidden" id="pos" value="0.55">
+  </div>
+
+  <details class="card">
+    <summary>詳細設定（ふつうは触らなくてOK）</summary>
+    <label>AIエンジン</label>
+    <select id="model" style="width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);">
+      <option value="fal-ai/framepack/flf2v" selected>Framepack（安い・480p・つなぎ約3秒）</option>
+      <option value="fal-ai/kling-video/v2.5-turbo/pro/image-to-video">Kling（高画質・高め・つなぎ5秒）</option>
+    </select>
+    <label>動きの指示（英語）</label>
+    <textarea id="prompt" rows="2">gentle natural motion, slow cinematic camera push in</textarea>
+  </details>
+</main>
+
+<!-- ② 作成中画面 -->
+<section id="working" class="view" hidden>
+  <h2 id="workTitle">AIが動画をつくっています</h2>
+  <p class="lead" id="workLead">数分かかります。画面を開いたままお待ちください</p>
+  <div class="bar"><div id="barFill"></div></div>
+  <div id="workGrid" class="grid"></div>
+  <canvas id="cv"></canvas>
+  <div id="log"></div>
+  <button class="btn ghost" id="back" hidden>戻ってやり直す</button>
+</section>
+
+<!-- ③ 完成画面 -->
+<section id="result" class="view" hidden>
+  <h2>できあがり！</h2>
+  <p class="lead">保存してそのまま送れます</p>
+  <video id="resultVideo" controls playsinline loop autoplay muted></video>
+  <a class="btn" id="dl">動画を保存する</a>
+  <button class="btn ghost" id="share" hidden>LINEなどで送る</button>
+  <button class="btn ghost" id="again">もう一度つくる</button>
+</section>
+
+<div class="bottom" id="bottomBar">
+  <button class="btn" id="go" disabled>動画をつくる</button>
+  <div class="hint" id="hint">写真を2枚以上えらんでください</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const log = s => { $('log').textContent += s + '\n'; };
+let photos = [];     // { dataUrl }
+let resultFile = null;
+
+try { $('key').value = localStorage.getItem('falKey') || ''; } catch(e){}
+
+// ---------- 画面切り替え ----------
+function show(view) {
+  $('setup').hidden = view !== 'setup';
+  $('working').hidden = view !== 'working';
+  $('result').hidden = view !== 'result';
+  $('bottomBar').hidden = view !== 'setup';
+  window.scrollTo(0, 0);
+}
+
+// ---------- ① 写真えらび ----------
+function renderThumbs() {
+  const g = $('thumbs'); g.innerHTML = '';
+  photos.forEach((p, i) => {
+    const el = document.createElement('div'); el.className = 'thumb';
+    el.innerHTML = `<img src="${p.dataUrl}"><span class="no">${i + 1}</span><button class="del" aria-label="削除">×</button>`;
+    el.querySelector('.del').onclick = () => { photos.splice(i, 1); renderThumbs(); };
+    g.appendChild(el);
+  });
+  const add = document.createElement('label');
+  add.className = 'add' + (photos.length ? '' : ' big');
+  add.htmlFor = 'files';
+  add.innerHTML = `<b>＋</b>${photos.length ? '追加' : 'タップして写真をえらぶ'}`;
+  g.appendChild(add);
+
+  const n = photos.length;
+  $('go').disabled = n < 2 || !hasKey();
+  $('hint').textContent = !hasKey() ? 'はじめにAPIキーを保存してください'
+    : n < 2 ? '写真を2枚以上えらんでください'
+    : `写真${n}枚 → 約${Math.round((n - 1) * clipSec() + n * 1.5)}秒の動画になります` + (isMixed() ? '（縦横混在のため正方形にします）' : '');
+}
+
+// エンジンごとの違い
+const isKling = () => /kling/.test($('model').value);
+const clipSec = () => isKling() ? 5 : 3;
+$('model').onchange = () => renderThumbs();
+function buildBody(p, next) {
+  const prompt = $('prompt').value;
+  if (isKling()) return { prompt, image_url: p.dataUrl, tail_image_url: next.dataUrl, duration: '5' };
+  // Framepack：90コマ≒3秒、480p、縦横は16:9か9:16の2択
+  return { prompt, image_url: p.dataUrl, end_image_url: next.dataUrl, num_frames: 90,
+           resolution: '480p', aspect_ratio: p.h > p.w ? '9:16' : '16:9' };
+}
+
+// 縦長と横長が混ざっているか（正方形はどちらにも数えない）
+function isMixed() {
+  return photos.some(p => p.h > p.w) && photos.some(p => p.w > p.h);
+}
+
+// 中央で正方形に切り抜く
+function cropSquare(p) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(p.w, p.h), c = document.createElement('canvas');
+      c.width = c.height = s;
+      c.getContext('2d').drawImage(img, (p.w - s) / 2, (p.h - s) / 2, s, s, 0, 0, s, s);
+      res({ dataUrl: c.toDataURL('image/jpeg', 0.9), w: s, h: s });
+    };
+    img.src = p.dataUrl;
+  });
+}
+
+$('files').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  $('hint').textContent = '写真を読み込み中…';
+  for (const f of files) {
+    let src = f;
+    if (/heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name)) {
+      try { src = await heic2any({ blob: f, toType: 'image/jpeg', quality: 0.9 }); }
+      catch (err) { continue; }
+      if (Array.isArray(src)) src = src[0];
+    }
+    const shot = await shrink(src);
+    if (shot) { photos.push(shot); renderThumbs(); }
+  }
+  renderThumbs();
+};
+
+// 長辺1280pxに縮小してJPEG化（送信量を抑える）
+function shrink(file) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = img.width * s; c.height = img.height * s;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      res({ dataUrl: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height });
+    };
+    img.onerror = () => res(null);
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ---------- ② 文字位置 ----------
+document.querySelectorAll('#posChips button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#posChips button').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); $('pos').value = b.dataset.v;
+});
+
+// ---------- fal.ai 通信 ----------
+// 使う人自身のキーで、ブラウザから直接fal.aiへ
+function fetch2(url, init = {}) {
+  const key = $('key').value.trim();
+  return fetch(url, { ...init, headers: { 'Authorization': 'Key ' + key, 'Content-Type': 'application/json' } });
+}
+
+// ---------- APIキー（使う人ごとに、そのブラウザへ保存） ----------
+const hasKey = () => !!$('key').value.trim();
+function updateKeyUI() {
+  $('keyCard').hidden = hasKey();
+  $('keyOk').hidden = !hasKey();
+  renderThumbs();
+}
+$('saveKey').onclick = () => {
+  if (!hasKey()) return;
+  try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
+  updateKeyUI();
+};
+$('editKey').onclick = () => { $('keyCard').hidden = false; $('keyOk').hidden = true; $('key').focus(); };
+
+const STATUS_JA = { IN_QUEUE: '順番待ち', IN_PROGRESS: '生成中', COMPLETED: '完了' };
+
+async function falClip(p, i, next, el, onDone) {
+  const status = t => el.querySelector('.st').textContent = t;
+  status('送信中…');
+  const r = await fetch2('https://queue.fal.run/' + $('model').value.trim(), {
+    method: 'POST',
+    body: JSON.stringify(buildBody(p, next))
+  });
+  if (!r.ok) throw new Error(`${i + 1}→${i + 2}の送信に失敗しました（${r.status}）`);
+  const q = await r.json();
+  while (true) {
+    await new Promise(s => setTimeout(s, 5000));
+    const st = await (await fetch2(q.status_url)).json();
+    status(STATUS_JA[st.status] || st.status);
+    if (st.status === 'COMPLETED') break;
+    if (st.status === 'FAILED' || st.error) throw new Error(`${i + 1}→${i + 2}の生成に失敗しました`);
+  }
+  const result = await (await fetch2(q.response_url)).json();
+  const url = result.video && result.video.url;
+  if (!url) throw new Error(`${i + 1}→${i + 2}の動画が見つかりません`);
+  const blobUrl = URL.createObjectURL(await (await fetch(url)).blob());
+  el.innerHTML = `<video src="${blobUrl}" muted loop autoplay playsinline></video><span class="no">${i + 1}→${i + 2}</span><div class="st">完成</div>`;
+  onDone();
+  return blobUrl;
+}
+
+// ---------- 実行 ----------
+$('go').onclick = async () => {
+  try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
+  show('working');
+  $('log').textContent = ''; $('back').hidden = true; $('cv').style.display = 'none';
+  $('workTitle').textContent = 'AIが動画をつくっています';
+  $('workLead').textContent = '数分かかります。画面を開いたままお待ちください';
+
+  const list = isMixed() ? await Promise.all(photos.map(cropSquare)) : photos;
+  const pairs = list.slice(0, -1);
+  const total = pairs.length + 1; let done = 0;
+  const bump = () => { done++; $('barFill').style.width = (done / total * 100) + '%'; };
+  $('barFill').style.width = '3%';
+
+  const g = $('workGrid'); g.innerHTML = '';
+  const els = pairs.map((p, i) => {
+    const el = document.createElement('div'); el.className = 'thumb';
+    el.innerHTML = `<img src="${p.dataUrl}"><span class="no">${i + 1}→${i + 2}</span><div class="st">待機中</div>`;
+    g.appendChild(el); return el;
+  });
+
+  let clips;
+  try {
+    clips = await Promise.all(pairs.map((p, i) => falClip(p, i, list[i + 1], els[i], bump)));
+  } catch (err) { return fail(err.message); }
+
+  $('workTitle').textContent = '仕上げ中…';
+  $('workLead').textContent = 'つなげて文字を入れています（もうすぐです）';
+  try {
+    resultFile = await joinClips(clips);
+  } catch (err) { return fail('つなぐ処理でエラーが出ました'); }
+  bump();
+
+  const u = URL.createObjectURL(resultFile);
+  $('resultVideo').src = u;
+  $('dl').href = u; $('dl').download = resultFile.name;
+  $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [resultFile] }));
+  show('result');
+};
+
+function fail(msg) {
+  $('workTitle').textContent = 'うまくいきませんでした';
+  $('workLead').textContent = '';
+  log(msg + '\n（APIキーやクレジット残高を確認してください）');
+  $('back').hidden = false;
+}
+
+$('back').onclick = () => show('setup');
+$('again').onclick = () => show('setup');
+$('share').onclick = async () => {
+  try { await navigator.share({ files: [resultFile], title: 'Morphoroid' }); } catch(e){}
+};
+
+// ---------- クリップをつないで録画 ----------
+async function joinClips(urls) {
+  const vids = await Promise.all(urls.map(u => new Promise((res, rej) => {
+    const v = document.createElement('video');
+    v.src = u; v.muted = true; v.playsInline = true;
+    v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(v); // スマホのSafari対策で画面に置いておく
+    v.onloadedmetadata = () => res(v); v.onerror = () => rej(new Error('動画読込失敗'));
+  })));
+  const cv = $('cv'); const ctx = cv.getContext('2d');
+  cv.width = vids[0].videoWidth; cv.height = vids[0].videoHeight;
+  cv.style.display = 'block';
+
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+    .find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 });
+  const chunks = []; rec.ondataavailable = e => chunks.push(e.data);
+  const stopped = new Promise(r => rec.onstop = r);
+  rec.start();
+
+  const msg = $('msg').value.trim();
+  const y = cv.height * parseFloat($('pos').value);
+  // 1コマ描く（映像＋メッセージ）
+  const paint = v => {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const s = Math.min(cv.width / v.videoWidth, cv.height / v.videoHeight);
+    const w = v.videoWidth * s, h = v.videoHeight * s;
+    ctx.drawImage(v, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+    if (msg) {
+      const fs = Math.round(cv.height * 0.07);
+      ctx.font = `bold ${fs}px "Hiragino Sans", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = fs * 0.15; ctx.strokeStyle = 'rgba(0,0,0,.7)';
+      ctx.strokeText(msg, cv.width / 2, y);
+      ctx.fillStyle = '#fff'; ctx.fillText(msg, cv.width / 2, y);
+    }
+  };
+  // 今のコマのまま sec 秒止める（写真の瞬間を見せる）
+  const HOLD = 1.5;
+  const hold = (v, sec) => new Promise(res => {
+    const end = performance.now() + sec * 1000;
+    const tick = () => { paint(v); performance.now() < end ? requestAnimationFrame(tick) : res(); };
+    tick();
+  });
+
+  if (vids[0].readyState < 2) await new Promise(r => vids[0].onloadeddata = r);
+  await hold(vids[0], HOLD);                     // 最初の写真で静止
+  for (const v of vids) {
+    v.currentTime = 0; await v.play();
+    await new Promise(res => {
+      const draw = () => { paint(v); v.ended ? res() : requestAnimationFrame(draw); };
+      draw();
+    });
+    await hold(v, HOLD);                         // 着いた写真で静止
+  }
+  rec.stop(); await stopped;
+  vids.forEach(v => v.remove());
+  const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+  return new File(chunks, `morphoroid.${ext}`, { type: mime.split(';')[0] });
+}
+
+updateKeyUI();
+</script>
+</body>
+</html>
