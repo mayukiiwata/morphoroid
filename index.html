@@ -305,10 +305,22 @@ async function falClip(p, i, next, el, onDone) {
   return blobUrl;
 }
 
+// ---------- 画面ロック防止（作成中だけ） ----------
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !$('working').hidden) keepAwake(true);
+});
+
 // ---------- 実行 ----------
 $('go').onclick = async () => {
   try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
-  show('working');
+  show('working'); keepAwake(true);
   $('log').textContent = ''; $('back').hidden = true; $('cv').style.display = 'none';
   $('workTitle').textContent = 'AIが動画をつくっています';
   $('workLead').textContent = '数分かかります。画面を開いたままお待ちください';
@@ -342,6 +354,7 @@ $('go').onclick = async () => {
   $('resultVideo').src = u;
   $('dl').href = u; $('dl').download = resultFile.name;
   $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [resultFile] }));
+  keepAwake(false);
   show('result');
 };
 
@@ -350,6 +363,7 @@ function fail(msg) {
   $('workLead').textContent = '';
   log(msg + '\n（APIキーやクレジット残高を確認してください）');
   $('back').hidden = false;
+  keepAwake(false);
 }
 
 $('back').onclick = () => show('setup');
