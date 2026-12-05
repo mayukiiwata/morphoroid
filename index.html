@@ -849,6 +849,20 @@ $('infoClose').onclick = () => { $('info').hidden = true; };
 $('info').onclick = e => { if (e.target.id === 'info') $('info').hidden = true; };
 
 updateKeyUI();
+
+// ---------- 自動アップデート ----------
+// 新しい版が公開されていたら、入力画面で写真をまだ選んでいないときだけ自動で読み込み直す
+let pageVer = null;
+async function checkUpdate() {
+  try {
+    const v = (await fetch('/', { method: 'HEAD', cache: 'no-store' })).headers.get('etag');
+    if (pageVer === null) pageVer = v;
+    else if (v && v !== pageVer && !$('setup').hidden && !photos.length) location.reload();
+  } catch (e) {}
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+setInterval(checkUpdate, 60000);
 </script>
 </body>
 </html>
