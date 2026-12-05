@@ -218,8 +218,11 @@
       <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.aiでキーを作る →</a>（クレジットのチャージも必要です）</p>
     <input type="password" id="key" placeholder="ここにAPIキーを貼る" autocomplete="off">
     <button class="btn ghost" id="saveKey">保存する</button>
+    <p class="note" style="margin-top:18px">お試しキーワードをお持ちの方は、キーなしで1回だけ試せます（写真2枚まで）</p>
+    <input type="text" id="trialCode" placeholder="お試しキーワード" autocomplete="off">
+    <button class="btn ghost" id="useTrial">お試しで使う</button>
   </div>
-  <div class="keyok" id="keyOk" hidden>APIキー設定済み（このスマホに保存）<button id="editKey">変更</button></div>
+  <div class="keyok" id="keyOk" hidden><span id="keyOkText">APIキー設定済み（このスマホに保存）</span><button id="editKey">変更</button></div>
 
   <div class="card">
     <div class="step"><span class="num">1</span>写真をえらぶ<small>2枚以上<br>選んだ順につながります</small></div>
@@ -328,8 +331,9 @@ function renderThumbs() {
   g.appendChild(add);
 
   const n = photos.length;
-  $('go').disabled = n < 2 || !hasKey();
+  $('go').disabled = n < 2 || !hasKey() || (isTrial() && n > 2);
   $('hint').textContent = !hasKey() ? 'はじめにAPIキーを保存してください'
+    : isTrial() && n > 2 ? 'お試しは写真2枚までです'
     : n < 2 ? '写真を2枚以上えらんでください'
     : `写真${n}枚 → 約${Math.round((n - 1) * clipSec() + n * 1.5)}秒の動画になります` + (isMixed() ? '（縦横混在のため正方形にします）' : '');
 }
@@ -411,15 +415,24 @@ function fetch2(url, init = {}) {
 }
 
 // ---------- APIキー（使う人ごとに、そのブラウザへ保存） ----------
-const hasKey = () => !!$('key').value.trim();
+// お試しキーワード（キーを持っていない人が1回だけ、オーナーのキーで試せる）
+const trialCode = () => { try { return localStorage.getItem('trialCode') || ''; } catch (e) { return ''; } };
+const isTrial = () => !$('key').value.trim() && !!trialCode();
+const hasKey = () => !!$('key').value.trim() || isTrial();
 function updateKeyUI() {
   $('keyCard').hidden = hasKey();
   $('keyOk').hidden = !hasKey();
+  $('keyOkText').textContent = isTrial() ? 'お試しモード（写真2枚・1回だけ）' : 'APIキー設定済み（このスマホに保存）';
   renderThumbs();
 }
 $('saveKey').onclick = () => {
   if (!hasKey()) return;
   try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
+  updateKeyUI();
+};
+$('useTrial').onclick = () => {
+  const c = $('trialCode').value.trim(); if (!c) return;
+  try { localStorage.setItem('trialCode', c); } catch (e) {}
   updateKeyUI();
 };
 $('editKey').onclick = () => { $('keyCard').hidden = false; $('keyOk').hidden = true; $('key').focus(); };
@@ -454,10 +467,41 @@ async function falClip(p, i, next, el, onDone, onTick) {
   const result = await (await fetch2(q.response_url)).json();
   const url = result.video && result.video.url;
   if (!url) throw new Error(`${i + 1}→${i + 2}の動画が見つかりません\n詳細: ${JSON.stringify(result.detail || result).slice(0, 300)}`);
+  return finishClip(url, i, el, onDone);
+}
+
+// できた動画を受け取る（fal上の場所はつなぎ直し用に覚えておく）
+let remoteUrls = [];
+async function finishClip(url, i, el, onDone) {
+  remoteUrls[i] = url;
   const blobUrl = URL.createObjectURL(await (await fetch(url)).blob());
   el.innerHTML = `<video src="${blobUrl}" muted loop autoplay playsinline></video><span class="no">${i + 1}→${i + 2}</span><div class="st">完成</div>`;
   onDone();
   return blobUrl;
+}
+
+// お試し：サーバー（/api/trial）経由で、オーナーのキーで1本だけ作る
+async function trialClip(p, i, next, el, onDone, onTick) {
+  const status = t => el.querySelector('.st').textContent = t;
+  status('送信中…');
+  const c0 = Date.now();
+  let dev = '';
+  try { dev = localStorage.getItem('devId') || ''; if (!dev) { dev = crypto.randomUUID(); localStorage.setItem('devId', dev); } } catch (e) {}
+  const r = await fetch('/api/trial', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: trialCode(), device: dev, prompt: $('prompt').value, image_url: p.dataUrl, tail_image_url: next.dataUrl }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok || r.status === 403 || r.status === 409) { try { localStorage.removeItem('trialCode'); } catch (e) {} updateKeyUI(); }  // 1回使ったら終わり
+  if (!r.ok) throw new Error(j.error || `お試しの送信に失敗しました（${r.status}）`);
+  while (true) {
+    await new Promise(s => setTimeout(s, 3000));
+    const st = await (await fetch('/api/trial?id=' + encodeURIComponent(j.id))).json().catch(() => ({}));
+    if (!st.status) throw new Error('お試しの状況を確認できませんでした' + (st.error ? `\n詳細: ${st.error}` : ''));
+    const sec = Math.round((Date.now() - c0) / 1000);
+    status(st.status === 'IN_QUEUE' ? `順番待ち${st.queue_position != null ? `（${st.queue_position + 1}番目）` : ''}` : `${STATUS_JA[st.status] || st.status} ${sec}秒`);
+    if (onTick && st.status === 'IN_PROGRESS') onTick(i, Math.min(0.9, sec / 150));
+    if (st.status === 'FAILED') throw new Error(`お試しの生成に失敗しました\n詳細: ${st.error || ''}`);
+    if (st.status === 'COMPLETED') return finishClip(st.url, i, el, onDone);
+  }
 }
 
 // ---------- 画面ロック防止（作成中だけ） ----------
@@ -546,10 +590,12 @@ $('go').onclick = async () => {
 
   let clips;
   try {
-    clips = await Promise.all(pairs.map((p, i) => falClip(p, i, list[i + 1], els[i], () => tick(i, 1), tick)));
+    remoteUrls = [];
+    const clipFn = isTrial() ? trialClip : falClip;
+    clips = await Promise.all(pairs.map((p, i) => clipFn(p, i, list[i + 1], els[i], () => tick(i, 1), tick)));
   } catch (err) { return fail(err.message); }
 
-  try { localStorage.setItem('lastClips', JSON.stringify(clips)); } catch(e){}  // 失敗しても後でつなぎ直せるよう保存
+  try { localStorage.setItem('lastClips', JSON.stringify(remoteUrls)); } catch(e){}  // 失敗しても後でつなぎ直せるよう保存
   phase = 'join'; stopTimer(); game.stop();
   await finish(clips);
 };
@@ -573,7 +619,7 @@ async function finish(clips) {
 
 // ---------- 前回できた動画をつなぎ直す（AIは使わないので無料） ----------
 async function findClips() {
-  try { const c = JSON.parse(localStorage.getItem('lastClips') || 'null'); if (c && c.length) return c; } catch(e){}
+  try { const c = JSON.parse(localStorage.getItem('lastClips') || 'null'); if (c && c.length && !c.some(u => /^blob:/.test(u))) return c; } catch(e){}
   // 保存がなければ fal の履歴（24時間以内）から一番新しい1回分を探す
   const ids = [...$('model').options].map(o => o.value).join(',');
   const r = await fetch2('https://api.fal.ai/v1/models/requests/by-endpoint?status=success&expand=payloads&limit=50&endpoint_id=' + encodeURIComponent(ids));
@@ -666,8 +712,9 @@ function fail(msg) {
   $('workLead').textContent = '';
   const hint = /（401）/.test(msg) ? 'APIキーが正しくありません。fal.aiでキーを作り直して、貼り直してください'
     : /（403）/.test(msg) ? 'fal.aiの残高が足りません。fal.aiでチャージしてください'
+    : /お試し|スマホ|今日/.test(msg) ? ''
     : 'APIキーやクレジット残高を確認してください';
-  log(msg + '\n（' + hint + '）');
+  log(hint ? msg + '\n（' + hint + '）' : msg);
   $('back').hidden = false;
   $('rejoin2').hidden = !/つなぐ/.test(msg);
   $('rejoinGo').hidden = true;
