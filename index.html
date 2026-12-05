@@ -295,6 +295,10 @@
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+// LINEのアプリ内ブラウザでは動画を保存できないので、Safari／Chromeで開き直す（LINEの公式の仕組み）
+if (/ Line\//i.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) {
+  location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'openExternalBrowser=1');
+}
 const log = s => { $('log').textContent += s + '\n'; };
 let photos = [];     // { dataUrl }
 let resultFile = null;
@@ -723,6 +727,13 @@ function fail(msg) {
 
 $('back').onclick = () => show('setup');
 $('again').onclick = () => show('setup');
+// スマホでは共有シートから「ビデオを保存」で写真アプリに入れる（そのままだと「ファイル」に入ってしまう）
+$('dl').onclick = async e => {
+  if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [resultFile] })) {
+    e.preventDefault();
+    try { await navigator.share({ files: [resultFile] }); } catch (err) {}
+  }
+};
 $('share').onclick = async () => {
   try { await navigator.share({ files: [resultFile], title: 'Morphoroid', text: 'モーフォロイドで作りました！ 写真をえらぶだけでAIが動画にしてくれます\nhttps://morphoroid.vercel.app' }); } catch(e){}
 };
