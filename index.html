@@ -564,7 +564,10 @@ $('go').onclick = async () => {
 function fail(msg) {
   $('workTitle').textContent = 'うまくいきませんでした';
   $('workLead').textContent = '';
-  log(msg + '\n（APIキーやクレジット残高を確認してください）');
+  const hint = /（401）/.test(msg) ? 'APIキーが正しくありません。fal.aiでキーを作り直して、貼り直してください'
+    : /（403）/.test(msg) ? 'fal.aiの残高が足りません。fal.aiでチャージしてください'
+    : 'APIキーやクレジット残高を確認してください';
+  log(msg + '\n（' + hint + '）');
   $('back').hidden = false;
   keepAwake(false); stopTimer(); game.stop();
 }
