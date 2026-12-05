@@ -25,10 +25,13 @@ module.exports = async (req, res) => {
       const dev = String(b.device || '').slice(0, 64);
       const ok = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(s) && s.length < 3.5e6;
       if (!dev || !ok(b.image_url) || !ok(b.tail_image_url)) return send(res, 400, { error: '写真を読み込めませんでした' });
-      const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
       const day = today();
-      if (await kv('GET', 'trial:dev:' + dev) || await kv('GET', `trial:ip:${ip}:${day}`))
+      if (await kv('GET', 'trial:dev:' + dev)) {
+        // 作っている途中でやり直した場合は、同じ動画の続きを受け取れるようにする（もう一度お金はかからない）
+        const prev = await kv('GET', 'trial:devreq:' + dev);
+        if (prev && await kv('GET', 'trial:req:' + prev)) return send(res, 200, { id: prev, resumed: true });
         return send(res, 409, { error: 'このスマホではお試し済みです' });
+      }
       const n = await kv('INCR', 'trial:day:' + day);
       if (n === 1) await kv('EXPIRE', 'trial:day:' + day, 172800);
       if (n > DAILY_LIMIT) { await kv('DECR', 'trial:day:' + day); return send(res, 429, { error: '今日のお試し枠は終わりました。また明日どうぞ' }); }
@@ -38,7 +41,7 @@ module.exports = async (req, res) => {
       if (!r.ok) { await kv('DECR', 'trial:day:' + day); return send(res, 502, { error: `送信に失敗しました（${r.status}）` }); }
       const q = await r.json();
       await kv('SET', 'trial:dev:' + dev, day);
-      await kv('SET', `trial:ip:${ip}:${day}`, 1, 'EX', 172800);
+      await kv('SET', 'trial:devreq:' + dev, q.request_id, 'EX', 86400);
       await kv('SET', 'trial:req:' + q.request_id, JSON.stringify({ s: q.status_url, r: q.response_url }), 'EX', 86400);
       return send(res, 200, { id: q.request_id });
     }
