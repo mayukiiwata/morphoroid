@@ -224,7 +224,6 @@
 
   <div class="card">
     <div class="step"><span class="num">1</span>写真をえらぶ<small id="stepNote">2枚以上<br>選んだ順につながります</small></div>
-    <div id="trialBanner" hidden style="margin:0 0 12px;padding:12px;border-radius:12px;border:1.5px solid var(--pink);background:rgba(255,95,150,.12);text-align:center;font-weight:700;line-height:1.6">お試しモード<br>写真は<span style="color:var(--pink);font-size:20px">2枚だけ</span>えらんでください</div>
     <div id="thumbs" class="grid"></div>
     <input type="file" id="files" accept="image/*" multiple hidden>
   </div>
@@ -285,7 +284,7 @@
   <button class="btn ghost" id="again">もう一度つくる</button>
 </section>
 
-<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1110</span></footer>
+<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-2340</span></footer>
 
 <div class="bottom" id="bottomBar">
   <button class="btn" id="go" disabled>動画をつくる</button>
@@ -328,22 +327,17 @@ function renderThumbs() {
     if (el.querySelector('.r')) el.querySelector('.r').onclick = () => swap(i + 1);
     g.appendChild(el);
   });
-  // お試しは2枚だけ：案内を出し、2枚えらんだら追加ボタンを消す
-  $('trialBanner').hidden = !isTrial();
-  $('stepNote').innerHTML = isTrial() ? 'お試しは<br>2枚だけ' : '2枚以上<br>選んだ順につながります';
-  if (!(isTrial() && photos.length >= 2)) {
   const add = document.createElement('label');
   add.className = 'add' + (photos.length ? '' : ' big');
   add.htmlFor = 'files';
   add.innerHTML = `<b>＋</b>${photos.length ? '追加' : 'タップして写真をえらぶ'}`;
   g.appendChild(add);
-  }
 
   const n = photos.length;
   $('go').disabled = n < 2 || !hasKey() || (isTrial() && n > 2);
   $('hint').textContent = !hasKey() ? 'はじめにAPIキーを保存してください'
     : isTrial() && n > 2 ? 'お試しは写真2枚までです'
-    : n < 2 ? (isTrial() ? 'お試しは写真を2枚えらんでください' : '写真を2枚以上えらんでください')
+    : n < 2 ? '写真を2枚以上えらんでください'
     : `写真${n}枚 → 約${Math.round((n - 1) * clipSec() + n * 1.5)}秒の動画になります` + (isMixed() ? '（縦横混在のため正方形にします）' : '');
 }
 
@@ -388,7 +382,7 @@ $('files').onchange = async e => {
       catch (err) { continue; }
       if (Array.isArray(src)) src = src[0];
     }
-    if (isTrial() && photos.length >= 2) break;  // お試しは2枚まで
+    if (isTrial() && photos.length >= 2) { alert('お試しは写真2枚までです'); break; }
     const shot = await shrink(src);
     if (shot) { photos.push(shot); renderThumbs(); }
   }
@@ -499,7 +493,7 @@ async function trialClip(p, i, next, el, onDone, onTick) {
   const r = await fetch('/api/trial', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code: trialCode(), device: dev, prompt: $('prompt').value, image_url: p.dataUrl, tail_image_url: next.dataUrl }) });
   const j = await r.json().catch(() => ({}));
-  if (r.ok || r.status === 403 || r.status === 409) { try { localStorage.removeItem('trialCode'); } catch (e) {} updateKeyUI(); }  // 1回使ったら終わり
+  if (r.ok || r.status === 403 || r.status === 409) { try { localStorage.removeItem('trialCode'); localStorage.setItem('trialUsed', '1'); } catch (e) {} updateKeyUI(); }  // 1回使ったら終わり
   if (!r.ok) throw new Error(j.error || `お試しの送信に失敗しました（${r.status}）`);
   while (true) {
     await new Promise(s => setTimeout(s, 3000));
@@ -749,7 +743,7 @@ $('dl').onclick = async e => {
   }
 };
 $('share').onclick = async () => {
-  try { await navigator.share({ files: [resultFile], title: 'Morphoroid', text: 'モーフォロイドで作りました！ 写真をえらぶだけでAIが動画にしてくれます\nhttps://morphoroid.vercel.app' }); } catch(e){}
+  try { await navigator.share({ files: [resultFile], title: 'Morphoroid', text: 'モーフォロイドで作りました！ 写真をえらぶだけでAIが動画にしてくれます\nhttps://morphoroid.vercel.app/?try=HITDE2026' }); } catch(e){}
 };
 
 // ---------- クリップをつないで録画 ----------
@@ -838,7 +832,7 @@ async function joinClips(urls) {
 
 // ---------- 友だちに教える ----------
 $('shareApp').onclick = async () => {
-  const url = 'https://morphoroid.vercel.app';
+  const url = 'https://morphoroid.vercel.app/?try=HITDE2026';  // 開くだけでお試しできるリンク
   const text = '写真をえらぶだけで、AIが写真と写真をぬるっとつないだ動画を作ってくれるアプリ「モーフォロイド」';
   if (navigator.share) { try { await navigator.share({ title: 'Morphoroid', text, url }); } catch (e) {} return; }
   try {
@@ -854,6 +848,9 @@ $('infoBtn').onclick = () => { $('info').hidden = false; };
 $('infoClose').onclick = () => { $('info').hidden = true; };
 $('info').onclick = e => { if (e.target.id === 'info') $('info').hidden = true; };
 
+// 友だち用リンク（?try=キーワード）で開いたら、そのままお試しモードにする（使用済みのスマホは除く）
+const tryCode = new URLSearchParams(location.search).get('try');
+try { if (tryCode && !$('key').value.trim() && !localStorage.getItem('trialUsed')) localStorage.setItem('trialCode', tryCode); } catch (e) {}
 updateKeyUI();
 
 // ---------- 自動アップデート ----------
