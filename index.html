@@ -621,7 +621,7 @@ async function joinClips(urls) {
     const v = document.createElement('video');
     v.crossOrigin = 'anonymous';  // これが無いと録画が空になる
     v.src = u; v.muted = true; v.playsInline = true; v.preload = 'auto';
-    v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
+    v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none';
     document.body.appendChild(v); // スマホのSafari対策で画面に置いておく
     v.onloadedmetadata = () => res(v); v.onerror = () => rej(new Error('動画読込失敗'));
   })));
@@ -680,7 +680,15 @@ async function joinClips(urls) {
   for (const v of vids) {
     v.currentTime = 0; await play(v);
     await new Promise(res => {
-      const draw = () => { paint(v); v.ended ? res() : requestAnimationFrame(draw); };
+      let last = -1, since = performance.now();
+      const draw = () => {
+        paint(v);
+        if (v.ended || v.currentTime >= v.duration - 0.05) return res();
+        if (v.currentTime !== last) { last = v.currentTime; since = performance.now(); }
+        else if (performance.now() - since > 2000) { since = Infinity; return play(v).then(() => { since = performance.now(); requestAnimationFrame(draw); }); }  // 止められたら再開（ダメならタップ）
+        else if (v.paused) v.play().catch(() => {});
+        requestAnimationFrame(draw);
+      };
       draw();
     });
     await hold(v, HOLD);                         // 着いた写真で静止
