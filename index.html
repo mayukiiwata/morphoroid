@@ -619,6 +619,7 @@ $('share').onclick = async () => {
 async function joinClips(urls) {
   const vids = await Promise.all(urls.map(u => new Promise((res, rej) => {
     const v = document.createElement('video');
+    v.crossOrigin = 'anonymous';  // これが無いと録画が空になる
     v.src = u; v.muted = true; v.playsInline = true; v.preload = 'auto';
     v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
     document.body.appendChild(v); // スマホのSafari対策で画面に置いておく
