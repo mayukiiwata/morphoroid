@@ -247,6 +247,7 @@
     <label>動きの指示（英語）</label>
     <textarea id="prompt" rows="2">gentle natural motion, slow cinematic camera push in</textarea>
   </details>
+  <button class="btn ghost" id="rejoin">前回できた動画をつなぎ直す（無料）</button>
 </main>
 
 <!-- ② 作成中画面 -->
@@ -266,6 +267,7 @@
   <canvas id="cv"></canvas>
   <div id="log"></div>
   <button class="btn ghost" id="back" hidden>戻ってやり直す</button>
+  <button class="btn ghost" id="rejoin2" hidden>できた動画だけでつなぎ直す（無料）</button>
 </section>
 
 <!-- ③ 完成画面 -->
@@ -516,7 +518,7 @@ const game = (() => {
 $('go').onclick = async () => {
   try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
   show('working'); keepAwake(true); game.start();
-  $('log').textContent = ''; $('back').hidden = true; $('cv').style.display = 'none';
+  $('log').textContent = ''; $('back').hidden = true; $('rejoin2').hidden = true; $('cv').style.display = 'none';
   $('workTitle').textContent = 'AIが動画をつくっています';
   $('workLead').textContent = '数分かかります。画面を開いたままお待ちください';
 
@@ -545,7 +547,13 @@ $('go').onclick = async () => {
     clips = await Promise.all(pairs.map((p, i) => falClip(p, i, list[i + 1], els[i], () => tick(i, 1), tick)));
   } catch (err) { return fail(err.message); }
 
+  try { localStorage.setItem('lastClips', JSON.stringify(clips)); } catch(e){}  // 失敗しても後でつなぎ直せるよう保存
   phase = 'join'; stopTimer(); game.stop();
+  await finish(clips);
+};
+
+// つないで完成画面へ（つなぎ直しでも使う）
+async function finish(clips) {
   $('workTitle').textContent = '仕上げ中…';
   $('workLead').textContent = 'つなげて文字を入れています（もうすぐです）';
   try {
@@ -559,7 +567,34 @@ $('go').onclick = async () => {
   $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [resultFile] }));
   keepAwake(false);
   show('result');
-};
+}
+
+// ---------- 前回できた動画をつなぎ直す（AIは使わないので無料） ----------
+async function findClips() {
+  try { const c = JSON.parse(localStorage.getItem('lastClips') || 'null'); if (c && c.length) return c; } catch(e){}
+  // 保存がなければ fal の履歴（24時間以内）から一番新しい1回分を探す
+  const ids = [...$('model').options].map(o => o.value).join(',');
+  const r = await fetch2('https://api.fal.ai/v1/models/requests/by-endpoint?status=success&expand=payloads&limit=50&endpoint_id=' + encodeURIComponent(ids));
+  if (!r.ok) throw new Error(`falの履歴を読めませんでした（${r.status}）`);
+  const items = ((await r.json()).items || [])
+    .map(it => ({ t: Date.parse(it.sent_at), url: it.json_output && it.json_output.video && it.json_output.video.url }))
+    .filter(it => it.url).sort((a, b) => b.t - a.t);
+  if (!items.length) throw new Error('24時間以内にできた動画が見つかりませんでした');
+  const newest = items[0].t;
+  return items.filter(it => newest - it.t < 3 * 60 * 1000).sort((a, b) => a.t - b.t).map(it => it.url);
+}
+async function rejoin() {
+  show('working'); keepAwake(true); game.stop();
+  $('log').textContent = ''; $('back').hidden = true; $('rejoin2').hidden = true; $('cv').style.display = 'none';
+  $('workGrid').innerHTML = ''; $('barFill').style.width = '50%';
+  $('workTitle').textContent = 'できた動画を探しています';
+  $('workLead').textContent = '';
+  let clips;
+  try { clips = await findClips(); } catch (err) { return fail(err.message); }
+  await finish(clips);
+}
+$('rejoin').onclick = rejoin;
+$('rejoin2').onclick = rejoin;
 
 function fail(msg) {
   $('workTitle').textContent = 'うまくいきませんでした';
@@ -569,6 +604,7 @@ function fail(msg) {
     : 'APIキーやクレジット残高を確認してください';
   log(msg + '\n（' + hint + '）');
   $('back').hidden = false;
+  $('rejoin2').hidden = !/つなぐ/.test(msg);
   keepAwake(false); stopTimer(); game.stop();
 }
 
