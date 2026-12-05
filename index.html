@@ -216,11 +216,9 @@
     <div class="step"><span class="num">0</span>はじめに：APIキー<small>最初の1回だけ</small></div>
     <p class="note">動画づくりの料金は、あなたのfal.aiアカウントから支払われます。<br>
       <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">fal.aiでキーを作る →</a>（クレジットのチャージも必要です）</p>
-    <input type="password" id="key" placeholder="ここにAPIキーを貼る" autocomplete="off">
+    <p class="note">お試しキーワードをお持ちの方は、同じ欄にキーワードを入れると1回だけ無料で試せます（写真2枚まで）</p>
+    <input type="password" id="key" placeholder="APIキー または お試しキーワード" autocomplete="off">
     <button class="btn ghost" id="saveKey">保存する</button>
-    <p class="note" style="margin-top:18px">お試しキーワードをお持ちの方は、キーなしで1回だけ試せます（写真2枚まで）</p>
-    <input type="text" id="trialCode" placeholder="お試しキーワード" autocomplete="off">
-    <button class="btn ghost" id="useTrial">お試しで使う</button>
   </div>
   <div class="keyok" id="keyOk" hidden><span id="keyOkText">APIキー設定済み（このスマホに保存）</span><button id="editKey">変更</button></div>
 
@@ -287,7 +285,7 @@
   <button class="btn ghost" id="again">もう一度つくる</button>
 </section>
 
-<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1020</span></footer>
+<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1055</span></footer>
 
 <div class="bottom" id="bottomBar">
   <button class="btn" id="go" disabled>動画をつくる</button>
@@ -437,15 +435,13 @@ function updateKeyUI() {
   $('keyOkText').textContent = isTrial() ? 'お試しモード（写真2枚・1回だけ）' : 'APIキー設定済み（このスマホに保存）';
   renderThumbs();
 }
+// 1つの欄で受け付ける：fal.aiのキー（「:」を含む長い文字）ならキー、それ以外はお試しキーワード
 $('saveKey').onclick = () => {
-  if (!hasKey()) return;
-  try { localStorage.setItem('falKey', $('key').value.trim()); } catch(e){}
-  updateKeyUI();
-};
-$('useTrial').onclick = () => {
-  const c = $('trialCode').value.trim(); if (!c) return;
-  $('key').value = '';  // 残っているキーがあるとお試しにならないので消す
-  try { localStorage.setItem('trialCode', c); localStorage.removeItem('falKey'); } catch (e) {}
+  const v = $('key').value.trim(); if (!v) return;
+  try {
+    if (v.includes(':') && v.length > 30) { localStorage.setItem('falKey', v); localStorage.removeItem('trialCode'); }
+    else { $('key').value = ''; localStorage.setItem('trialCode', v); localStorage.removeItem('falKey'); }
+  } catch (e) {}
   updateKeyUI();
 };
 $('editKey').onclick = () => { $('keyCard').hidden = false; $('keyOk').hidden = true; $('key').focus(); };
