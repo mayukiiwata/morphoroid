@@ -436,7 +436,8 @@ $('saveKey').onclick = () => {
 };
 $('useTrial').onclick = () => {
   const c = $('trialCode').value.trim(); if (!c) return;
-  try { localStorage.setItem('trialCode', c); } catch (e) {}
+  $('key').value = '';  // 残っているキーがあるとお試しにならないので消す
+  try { localStorage.setItem('trialCode', c); localStorage.removeItem('falKey'); } catch (e) {}
   updateKeyUI();
 };
 $('editKey').onclick = () => { $('keyCard').hidden = false; $('keyOk').hidden = true; $('key').focus(); };
