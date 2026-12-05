@@ -265,6 +265,7 @@
     </div>
   </div>
   <canvas id="cv"></canvas>
+  <button class="btn" id="tapPlay" hidden>▶ タップして仕上げる</button>
   <div id="log"></div>
   <button class="btn ghost" id="back" hidden>戻ってやり直す</button>
   <button class="btn ghost" id="rejoin2" hidden>できた動画だけでつなぎ直す（無料）</button>
@@ -659,11 +660,24 @@ async function joinClips(urls) {
     tick();
   });
 
+  // スマホは操作なしだと再生が止まることがある → 2.5秒動かなければ「タップして仕上げる」を出す
+  const play = async v => {
+    const ok = await Promise.race([v.play().then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 2500))]);
+    if (ok) return;
+    await new Promise(res => {
+      const b = $('tapPlay'); b.hidden = false;
+      b.onclick = () => {
+        b.hidden = true;
+        vids.forEach(x => { const p = x.play(); if (x !== v) p.then(() => x.pause()).catch(() => {}); });  // タップのついでに全部の再生を許可
+        res();
+      };
+    });
+  };
   // iPhoneは再生しないと映像を読み込まないので、一瞬再生して止める
-  if (vids[0].readyState < 2) { await vids[0].play(); vids[0].pause(); }
+  if (vids[0].readyState < 2) { await play(vids[0]); vids[0].pause(); }
   await hold(vids[0], HOLD);                     // 最初の写真で静止
   for (const v of vids) {
-    v.currentTime = 0; await v.play();
+    v.currentTime = 0; await play(v);
     await new Promise(res => {
       const draw = () => { paint(v); v.ended ? res() : requestAnimationFrame(draw); };
       draw();
