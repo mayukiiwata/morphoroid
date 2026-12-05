@@ -285,7 +285,7 @@
   <button class="btn ghost" id="again">もう一度つくる</button>
 </section>
 
-<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1055</span></footer>
+<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1110</span></footer>
 
 <div class="bottom" id="bottomBar">
   <button class="btn" id="go" disabled>動画をつくる</button>
@@ -629,7 +629,8 @@ async function finish(clips) {
 // ---------- 前回できた動画をつなぎ直す（AIは使わないので無料） ----------
 async function findClips() {
   try { const c = JSON.parse(localStorage.getItem('lastClips') || 'null'); if (c && c.length && !c.some(u => /^blob:/.test(u))) return c; } catch(e){}
-  // 保存がなければ fal の履歴（24時間以内）から一番新しい1回分を探す
+  // 保存がなければ fal の履歴（24時間以内）から一番新しい1回分を探す（自分のAPIキーが必要）
+  if (!$('key').value.trim()) throw new Error('つなぎ直せる動画が見つかりませんでした\n（つなぎ直しは、このスマホで作った動画か、自分のAPIキーを入れている場合に使えます）');
   const ids = [...$('model').options].map(o => o.value).join(',');
   const r = await fetch2('https://api.fal.ai/v1/models/requests/by-endpoint?status=success&expand=payloads&limit=50&endpoint_id=' + encodeURIComponent(ids));
   if (!r.ok) throw new Error(`falの履歴を読めませんでした（${r.status}）`);
