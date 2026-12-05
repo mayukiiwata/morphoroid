@@ -273,6 +273,7 @@
   <button class="btn" id="tapPlay" hidden>▶ タップして仕上げる</button>
   <div id="log"></div>
   <button class="btn ghost" id="back" hidden>戻ってやり直す</button>
+  <button class="btn ghost" id="report" hidden>エラーの内容をLINEで送る</button>
   <button class="btn ghost" id="rejoin2" hidden>できた動画だけでつなぎ直す（無料）</button>
 </section>
 
@@ -286,7 +287,7 @@
   <button class="btn ghost" id="again">もう一度つくる</button>
 </section>
 
-<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1015</span></footer>
+<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-1020</span></footer>
 
 <div class="bottom" id="bottomBar">
   <button class="btn" id="go" disabled>動画をつくる</button>
@@ -722,7 +723,9 @@ $('rejoin2').onclick = rejoin;
 function fail(msg) {
   $('workTitle').textContent = 'うまくいきませんでした';
   $('workLead').textContent = '';
-  const hint = /（401）/.test(msg) ? 'APIキーが正しくありません。fal.aiでキーを作り直して、貼り直してください'
+  // キーが使えない（401）ときは、そのキーを消す → 戻るとキー入力とお試しキーワードの欄が出る
+  if (/（401）/.test(msg)) { $('key').value = ''; try { localStorage.removeItem('falKey'); } catch (e) {} updateKeyUI(); }
+  const hint = /（401）/.test(msg) ? 'このAPIキーは使えないので消しました。「戻ってやり直す」から、キーを入れ直すか、お試しキーワードを使ってください'
     : /（403）/.test(msg) ? 'fal.aiの残高が足りません。fal.aiでチャージしてください'
     : /お試し|スマホ|今日/.test(msg) ? ''
     : 'APIキーやクレジット残高を確認してください';
@@ -730,10 +733,16 @@ function fail(msg) {
   $('back').hidden = false;
   $('rejoin2').hidden = !/つなぐ/.test(msg);
   $('rejoinGo').hidden = true;
+  $('report').hidden = false;
   keepAwake(false); stopTimer(); game.stop();
 }
 
-$('back').onclick = () => show('setup');
+$('back').onclick = () => { $('report').hidden = true; show('setup'); };
+// エラーの内容を書いた状態でLINEを開く（送る相手は使う人が選ぶ）
+$('report').onclick = () => {
+  const t = `【モーフォロイドのエラー】\n${$('log').textContent.trim()}\n${$('ver').textContent}\n${navigator.userAgent}`;
+  location.href = 'https://line.me/R/msg/text/?' + encodeURIComponent(t);
+};
 $('again').onclick = () => show('setup');
 // スマホでは共有シートから「ビデオを保存」で写真アプリに入れる（そのままだと「ファイル」に入ってしまう）
 $('dl').onclick = async e => {
