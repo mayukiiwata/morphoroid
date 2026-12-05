@@ -578,11 +578,21 @@ async function findClips() {
   const r = await fetch2('https://api.fal.ai/v1/models/requests/by-endpoint?status=success&expand=payloads&limit=50&endpoint_id=' + encodeURIComponent(ids));
   if (!r.ok) throw new Error(`falの履歴を読めませんでした（${r.status}）`);
   const items = ((await r.json()).items || [])
-    .map(it => ({ t: Date.parse(it.sent_at), url: it.json_output && it.json_output.video && it.json_output.video.url }))
+    .map(it => ({ t: Date.parse(it.sent_at), inp: it.json_input || {}, url: it.json_output && it.json_output.video && it.json_output.video.url }))
     .filter(it => it.url).sort((a, b) => b.t - a.t);
   if (!items.length) throw new Error('24時間以内にできた動画が見つかりませんでした');
-  const newest = items[0].t;
-  return items.filter(it => newest - it.t < 3 * 60 * 1000).sort((a, b) => a.t - b.t).map(it => it.url);
+  // 順番は「前の動画の終わりの写真 ＝ 次の動画の始まりの写真」でつなげて決める
+  const K = x => x ? String(x).slice(-200) : '';
+  const H = it => K(it.inp.image_url), T = it => K(it.inp.tail_image_url || it.inp.end_image_url);
+  let chain = [items[0]];
+  if (H(items[0]) && T(items[0])) {
+    for (let f; (f = items.find(it => !chain.includes(it) && T(it) === H(chain[0]))); ) chain.unshift(f);
+    for (let f; (f = items.find(it => !chain.includes(it) && H(it) === T(chain[chain.length - 1]))); ) chain.push(f);
+  } else {
+    const newest = items[0].t;  // 写真の情報が無いときだけ、時刻の順で
+    chain = items.filter(it => newest - it.t < 3 * 60 * 1000).sort((a, b) => a.t - b.t);
+  }
+  return chain.map(it => it.url);
 }
 async function rejoin() {
   show('working'); keepAwake(true); game.stop();
