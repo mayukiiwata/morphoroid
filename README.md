@@ -10,3 +10,8 @@
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/mayukiiwata/morphoroid)
 
 公開URL: Vercelで自動デプロイ
+
+
+## お試しキーワード（任意）
+
+Vercelの環境変数に `FAL_KEY`（オーナーのキー）、`TRIAL_CODE`（キーワード）、`TRIAL_DAILY_LIMIT`（1日の回数、既定3）とUpstashを設定すると、キーを持たない人が写真2枚で1回だけ試せます。キーはサーバー（api/trial.js）の中だけで使われます。
