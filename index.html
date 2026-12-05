@@ -724,7 +724,7 @@ function fail(msg) {
 $('back').onclick = () => show('setup');
 $('again').onclick = () => show('setup');
 $('share').onclick = async () => {
-  try { await navigator.share({ files: [resultFile], title: 'Morphoroid' }); } catch(e){}
+  try { await navigator.share({ files: [resultFile], title: 'Morphoroid', text: 'モーフォロイドで作りました！ 写真をえらぶだけでAIが動画にしてくれます\nhttps://morphoroid.vercel.app' }); } catch(e){}
 };
 
 // ---------- クリップをつないで録画 ----------
