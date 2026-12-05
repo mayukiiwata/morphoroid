@@ -581,18 +581,45 @@ async function findClips() {
     .map(it => ({ t: Date.parse(it.sent_at), inp: it.json_input || {}, url: it.json_output && it.json_output.video && it.json_output.video.url }))
     .filter(it => it.url).sort((a, b) => b.t - a.t);
   if (!items.length) throw new Error('24時間以内にできた動画が見つかりませんでした');
-  // 順番は「前の動画の終わりの写真 ＝ 次の動画の始まりの写真」でつなげて決める
-  const K = x => x ? String(x).slice(-200) : '';
-  const H = it => K(it.inp.image_url), T = it => K(it.inp.tail_image_url || it.inp.end_image_url);
-  let chain = [items[0]];
-  if (H(items[0]) && T(items[0])) {
-    for (let f; (f = items.find(it => !chain.includes(it) && T(it) === H(chain[0]))); ) chain.unshift(f);
-    for (let f; (f = items.find(it => !chain.includes(it) && H(it) === T(chain[chain.length - 1]))); ) chain.push(f);
-  } else {
-    const newest = items[0].t;  // 写真の情報が無いときだけ、時刻の順で
-    chain = items.filter(it => newest - it.t < 3 * 60 * 1000).sort((a, b) => a.t - b.t);
+  const newest = items[0].t;
+  const urls = items.filter(it => newest - it.t < 3 * 60 * 1000).map(it => it.url);
+  $('workTitle').textContent = '順番を確認しています';
+  return orderByFrames(urls);
+}
+// 動画の最初と最後のコマを見比べて、「前の終わり ＝ 次の始まり」になるよう並べる
+async function frameSig(u) {
+  const v = document.createElement('video');
+  v.crossOrigin = 'anonymous'; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
+  v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none';
+  document.body.appendChild(v);
+  await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('動画読込失敗')); });
+  await Promise.race([v.play().catch(() => {}), new Promise(r => setTimeout(r, 2000))]); v.pause();  // iPhoneに中身を読ませる
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const grab = async t => {
+    v.currentTime = t; await new Promise(r => { v.onseeked = r; setTimeout(r, 3000); });
+    x.drawImage(v, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data, g = [];
+    for (let i = 0; i < d.length; i += 4) g.push(d[i], d[i + 1], d[i + 2]);  // 色ごとに比べる
+    return g;
+  };
+  const first = await grab(0.05), last = await grab(Math.max(0, v.duration - 0.1));
+  v.remove();
+  return { u, first, last };
+}
+async function orderByFrames(urls) {
+  if (urls.length < 2) return urls;
+  const s = await Promise.all(urls.map(frameSig));
+  const d = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0);
+  // 始まり＝どの動画の終わりとも似ていないもの
+  let cur = s.map((x, i) => [Math.min(...s.map((y, j) => j === i ? Infinity : d(y.last, x.first))), i]).sort((a, b) => b[0] - a[0])[0][1];
+  const out = [cur], used = new Set(out);
+  while (out.length < s.length) {
+    let best = -1, bd = Infinity;
+    s.forEach((y, j) => { if (!used.has(j)) { const v = d(s[cur].last, y.first); if (v < bd) { bd = v; best = j; } } });
+    out.push(best); used.add(best); cur = best;
   }
-  return chain.map(it => it.url);
+  return out.map(i => s[i].u);
 }
 async function rejoin() {
   show('working'); keepAwake(true); game.stop();
