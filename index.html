@@ -225,7 +225,8 @@
   <div class="keyok" id="keyOk" hidden><span id="keyOkText">APIキー設定済み（このスマホに保存）</span><button id="editKey">変更</button></div>
 
   <div class="card">
-    <div class="step"><span class="num">1</span>写真をえらぶ<small>2枚以上<br>選んだ順につながります</small></div>
+    <div class="step"><span class="num">1</span>写真をえらぶ<small id="stepNote">2枚以上<br>選んだ順につながります</small></div>
+    <div id="trialBanner" hidden style="margin:0 0 12px;padding:12px;border-radius:12px;border:1.5px solid var(--pink);background:rgba(255,95,150,.12);text-align:center;font-weight:700;line-height:1.6">お試しモード<br>写真は<span style="color:var(--pink);font-size:20px">2枚だけ</span>えらんでください</div>
     <div id="thumbs" class="grid"></div>
     <input type="file" id="files" accept="image/*" multiple hidden>
   </div>
@@ -328,17 +329,22 @@ function renderThumbs() {
     if (el.querySelector('.r')) el.querySelector('.r').onclick = () => swap(i + 1);
     g.appendChild(el);
   });
+  // お試しは2枚だけ：案内を出し、2枚えらんだら追加ボタンを消す
+  $('trialBanner').hidden = !isTrial();
+  $('stepNote').innerHTML = isTrial() ? 'お試しは<br>2枚だけ' : '2枚以上<br>選んだ順につながります';
+  if (!(isTrial() && photos.length >= 2)) {
   const add = document.createElement('label');
   add.className = 'add' + (photos.length ? '' : ' big');
   add.htmlFor = 'files';
   add.innerHTML = `<b>＋</b>${photos.length ? '追加' : 'タップして写真をえらぶ'}`;
   g.appendChild(add);
+  }
 
   const n = photos.length;
   $('go').disabled = n < 2 || !hasKey() || (isTrial() && n > 2);
   $('hint').textContent = !hasKey() ? 'はじめにAPIキーを保存してください'
     : isTrial() && n > 2 ? 'お試しは写真2枚までです'
-    : n < 2 ? '写真を2枚以上えらんでください'
+    : n < 2 ? (isTrial() ? 'お試しは写真を2枚えらんでください' : '写真を2枚以上えらんでください')
     : `写真${n}枚 → 約${Math.round((n - 1) * clipSec() + n * 1.5)}秒の動画になります` + (isMixed() ? '（縦横混在のため正方形にします）' : '');
 }
 
@@ -383,6 +389,7 @@ $('files').onchange = async e => {
       catch (err) { continue; }
       if (Array.isArray(src)) src = src[0];
     }
+    if (isTrial() && photos.length >= 2) break;  // お試しは2枚まで
     const shot = await shrink(src);
     if (shot) { photos.push(shot); renderThumbs(); }
   }
