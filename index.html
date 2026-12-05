@@ -256,6 +256,7 @@
   <p class="lead" id="workLead">数分かかります。画面を開いたままお待ちください</p>
   <div class="bar"><div id="barFill"></div></div>
   <div id="workGrid" class="grid"></div>
+  <button class="btn" id="rejoinGo" hidden>この順番でつなぐ</button>
   <div class="game-wrap" id="gameWrap" hidden>
     <div class="game-head"><span>待つ間に光をタップ！</span><span id="score"></span></div>
     <canvas id="game"></canvas>
@@ -582,7 +583,7 @@ async function findClips() {
     .filter(it => it.url).sort((a, b) => b.t - a.t);
   if (!items.length) throw new Error('24時間以内にできた動画が見つかりませんでした');
   const newest = items[0].t;
-  const urls = items.filter(it => newest - it.t < 3 * 60 * 1000).map(it => it.url);
+  const urls = items.filter(it => newest - it.t < 20 * 60 * 1000).map(it => it.url);
   $('workTitle').textContent = '順番を確認しています';
   return orderByFrames(urls);
 }
@@ -629,7 +630,33 @@ async function rejoin() {
   $('workLead').textContent = '';
   let clips;
   try { clips = await findClips(); } catch (err) { return fail(err.message); }
+  clips = await pickOrder(clips.slice());
   await finish(clips);
+}
+// 見つかった動画を並べて、使う人が順番を確かめる（‹ › で入れ替え、× で外す）
+function pickOrder(urls) {
+  return new Promise(res => {
+    $('workTitle').textContent = '順番を確認してください';
+    $('workLead').textContent = '‹ › で並べ替え、いらない動画は × で外せます';
+    $('barFill').style.width = '60%';
+    const draw = () => {
+      const g = $('workGrid'); g.innerHTML = '';
+      urls.forEach((u, i) => {
+        const el = document.createElement('div'); el.className = 'thumb';
+        el.innerHTML = `<video src="${u}#t=0.5" muted playsinline autoplay loop></video><span class="no">${i + 1}</span><button class="del" aria-label="外す">×</button>`
+          + `<div class="mv">${i > 0 ? '<button class="l" aria-label="前へ">‹</button>' : '<span></span>'}${i < urls.length - 1 ? '<button class="r" aria-label="後ろへ">›</button>' : ''}</div>`;
+        el.querySelector('.del').onclick = () => { urls.splice(i, 1); draw(); };
+        const swap = j => { [urls[i], urls[j]] = [urls[j], urls[i]]; draw(); };
+        if (el.querySelector('.l')) el.querySelector('.l').onclick = () => swap(i - 1);
+        if (el.querySelector('.r')) el.querySelector('.r').onclick = () => swap(i + 1);
+        g.appendChild(el);
+      });
+      $('rejoinGo').disabled = !urls.length;
+    };
+    draw();
+    $('rejoinGo').hidden = false;
+    $('rejoinGo').onclick = () => { $('rejoinGo').hidden = true; $('workGrid').innerHTML = ''; res(urls); };
+  });
 }
 $('rejoin').onclick = rejoin;
 $('rejoin2').onclick = rejoin;
@@ -643,6 +670,7 @@ function fail(msg) {
   log(msg + '\n（' + hint + '）');
   $('back').hidden = false;
   $('rejoin2').hidden = !/つなぐ/.test(msg);
+  $('rejoinGo').hidden = true;
   keepAwake(false); stopTimer(); game.stop();
 }
 
