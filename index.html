@@ -116,90 +116,31 @@
 <div class="sheet" id="info" hidden>
   <div class="sheet-body">
     <h2>モーフォロイドの使い方</h2>
-    <p class="sheet-lead">写真を2枚以上えらぶだけで、AIが写真と写真の間をぬるっとつないだ動画を作ります。</p>
 
     <details open>
-      <summary>① かんたん3ステップ</summary>
+      <summary>つかいかた</summary>
       <ol>
-        <li><b>APIキーを保存</b>（最初の1回だけ）。取り方は下の②を見てください。</li>
-        <li><b>写真をえらぶ</b>。えらんだ順番に動画がつながります。「×」で消せます。</li>
-        <li><b>「動画をつくる」</b>を押して待つ。完成したら保存したり、LINEなどで送ったりできます。</li>
+        <li>写真をえらぶ（2枚以上）</li>
+        <li>「動画をつくる」を押す</li>
+        <li>できたら保存・LINEで送る</li>
       </ol>
-      <p>メッセージ（例：誕生日おめでとう！）を入れると、動画に文字が重なります。</p>
     </details>
 
     <details>
-      <summary>② APIキーの取り方（fal.ai）</summary>
-      <p>動画を作るAIは「fal.ai」というサービスのものを使います。APIキーは、あなたのfal.aiアカウントを使うための「鍵」です。</p>
+      <summary>はじめての人（APIキー）</summary>
       <ol>
-        <li><a href="https://fal.ai" target="_blank" rel="noopener">fal.ai</a> を開き、Googleアカウントなどでログイン（新規登録）します。</li>
-        <li>最初の質問は「For myself」→「Build with API」を選べばOKです。</li>
-        <li>「Billing」でクレジットをチャージします（まずは5〜10ドルで十分です）。</li>
-        <li><a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">API Keys</a> を開いて「Create key」を押し、表示されたキーをコピーします。<b>キーは一度しか表示されない</b>ので、メモしておきましょう。</li>
-        <li>モーフォロイドの「APIキー」の欄に貼って「保存する」を押せば準備完了です。</li>
+        <li><a href="https://fal.ai" target="_blank" rel="noopener">fal.ai</a>に登録</li>
+        <li>5ドルくらいチャージ</li>
+        <li><a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener">API Keys</a>でキーを作り、アプリに貼る</li>
       </ol>
-      <p>※PCとスマホなど、使う端末（ブラウザ）ごとに1回ずつ保存が必要です。</p>
+      <p>料金：写真1枚ふえるごとに約50円</p>
     </details>
 
     <details>
-      <summary>③ 料金（クレジット）のしくみ</summary>
+      <summary>注意</summary>
       <ul>
-        <li>料金は<b>あなたのfal.aiアカウントの残高から</b>引かれます。モーフォロイドに払うお金はありません。</li>
-        <li>fal.aiは<b>前払い</b>です。チャージした残高がなくなると動画は作れません（エラーになります）。fal.aiでチャージすればすぐ使えます。</li>
-        <li>目安（標準のKlingの場合）：写真と写真のつなぎ1か所で<b>約0.35ドル</b>です。
-          <table class="cmp">
-            <tr><th>写真の枚数</th><th>料金の目安</th></tr>
-            <tr><td>3枚</td><td>約0.70ドル（約100円）</td></tr>
-            <tr><td>4枚</td><td>約1.05ドル（約150円）</td></tr>
-            <tr><td>10枚</td><td>約3.15ドル（約470円）</td></tr>
-          </table>
-          <small>※1ドル＝150円前後で計算。為替やカードの手数料で多少変わります。</small>
-        </li>
-        <li>fal.aiの画面に出る「Free today（1日3本無料）」は、fal.aiのサイト上で試す用の枠で、このアプリには使われません。</li>
-        <li>使い過ぎが心配な人は、<b>少しずつチャージ</b>しておけば、それ以上は使われないので安心です。</li>
-      </ul>
-    </details>
-
-    <details>
-      <summary>④ AIエンジンの違い（Kling と Framepack）</summary>
-      <p>「詳細設定」で選べます。ふつうは<b>Kling（標準）のままでOK</b>です。</p>
-      <table class="cmp">
-        <tr><th></th><th>Kling（標準）</th><th>Framepack</th></tr>
-        <tr><td>画質</td><td>きれい</td><td>粗め（480p）</td></tr>
-        <tr><td>動きの自然さ</td><td>自然</td><td>Klingより劣る</td></tr>
-        <tr><td>料金</td><td>高め</td><td>約3分の1</td></tr>
-        <tr><td>速さ・安定</td><td>空いていれば数分</td><td>混みやすく、失敗することも</td></tr>
-      </table>
-      <p>誕生日など大事な動画はKlingがおすすめです。</p>
-    </details>
-
-    <details>
-      <summary>⑤ 安全に使うために</summary>
-      <ul>
-        <li>APIキーは<b>このスマホ（ブラウザ）の中だけに保存</b>され、モーフォロイドのサーバーには送られません。fal.aiに直接届きます。</li>
-        <li>APIキーは<b>パスワードと同じ</b>です。人に教えたり、SNSに載せたりしないでください。知られると、あなたの残高で動画を作られてしまいます。</li>
-        <li>もし漏れたかも？と思ったら、fal.aiの「API Keys」でそのキーを削除して、新しいキーを作り直せば大丈夫です。</li>
-        <li>人が写っている写真は、写っている人の了解をもらってから使いましょう。</li>
-      </ul>
-    </details>
-
-    <details>
-      <summary>⑥ 注意点</summary>
-      <ul>
-        <li>作成中は<b>画面を開いたまま</b>にしてください。自動ロックは止まるようになっていますが、途中で閉じると最初からやり直しになり、<b>料金はかかります</b>。</li>
-        <li>時間の目安：写真3〜4枚で5分前後。混んでいると「順番待ち」が長くなります。</li>
-        <li>AIなので、顔が少し変わったり、手や文字が崩れたりすることがあります。</li>
-        <li>縦長と横長の写真が混ざっていると、自動で正方形に切り抜きます。</li>
-        <li>iPhoneの写真（HEIC）もそのまま使えます。</li>
-      </ul>
-    </details>
-
-    <details>
-      <summary>⑦ 困ったとき</summary>
-      <ul>
-        <li><b>「うまくいきませんでした」と出た</b>：赤い文字の内容を確認し、APIキーと残高を見直してください。</li>
-        <li><b>順番待ちが長い</b>：fal.aiが混んでいます。そのまま待つか、時間をおいて試してください。</li>
-        <li><b>画面が古いまま</b>：ページを再読み込みしてください。</li>
+        <li>できるまで画面を開いたまま</li>
+        <li>APIキーは人に教えない</li>
       </ul>
     </details>
 
@@ -284,7 +225,7 @@
   <button class="btn ghost" id="again">もう一度つくる</button>
 </section>
 
-<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.05-2340</span></footer>
+<footer class="credit">produced by <a href="https://hitde.jp" target="_blank" rel="noopener">HITDE</a><span id="ver" style="display:block;margin-top:4px;font-size:9px;opacity:.5;letter-spacing:.05em">ver 2026.12.06-0740</span></footer>
 
 <div class="bottom" id="bottomBar">
   <button class="btn" id="go" disabled>動画をつくる</button>
