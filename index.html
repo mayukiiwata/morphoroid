@@ -451,6 +451,33 @@ async function trialClip(p, i, next, el, onDone, onTick) {
   }
 }
 
+// ---------- 写真の似ている度合い（色あいで判定・無料） ----------
+// 似ていればAI、テイストが違えばクロスフェード。数値を上げるとAIが減る（0〜1）
+const SIMILAR = 0.5;
+function colorHist(dataUrl) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 32;
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 32, 32);
+      const d = ctx.getImageData(0, 0, 32, 32).data, h = new Array(64).fill(0);
+      for (let k = 0; k < d.length; k += 4) h[(d[k] >> 6) * 16 + (d[k + 1] >> 6) * 4 + (d[k + 2] >> 6)]++;
+      res(h.map(x => x / 1024));
+    };
+    img.src = dataUrl;
+  });
+}
+async function similarity(a, b) {
+  const [x, y] = await Promise.all([colorHist(a.dataUrl), colorHist(b.dataUrl)]);
+  return x.reduce((t, v, k) => t + Math.min(v, y[k]), 0);  // 1に近いほど似ている
+}
+// クロスフェード（AIを使わないので無料）
+async function fadeClip(p, i, next, el, onDone) {
+  el.querySelector('.st').textContent = 'クロスフェード（無料）';
+  onDone();
+  return { fade: true, a: p.dataUrl, b: next.dataUrl };
+}
+
 // ---------- 画面ロック防止（作成中だけ） ----------
 let wakeLock = null;
 let stopTimer = () => {};
@@ -539,10 +566,11 @@ $('go').onclick = async () => {
   try {
     remoteUrls = [];
     const clipFn = isTrial() ? trialClip : falClip;
-    clips = await Promise.all(pairs.map((p, i) => clipFn(p, i, list[i + 1], els[i], () => tick(i, 1), tick)));
+    const sims = isTrial() ? pairs.map(() => 1) : await Promise.all(pairs.map((p, i) => similarity(p, list[i + 1])));
+    clips = await Promise.all(pairs.map((p, i) => (sims[i] >= SIMILAR ? clipFn : fadeClip)(p, i, list[i + 1], els[i], () => tick(i, 1), tick)));
   } catch (err) { return fail(err.message); }
 
-  try { localStorage.setItem('lastClips', JSON.stringify(remoteUrls)); } catch(e){}  // 失敗しても後でつなぎ直せるよう保存
+  try { localStorage.setItem('lastClips', JSON.stringify(remoteUrls.filter(Boolean))); } catch(e){}  // 失敗しても後でつなぎ直せるよう保存
   phase = 'join'; stopTimer(); game.stop();
   await finish(clips);
 };
@@ -692,7 +720,9 @@ $('share').onclick = async () => {
 
 // ---------- クリップをつないで録画 ----------
 async function joinClips(urls) {
-  const vids = await Promise.all(urls.map(u => new Promise((res, rej) => {
+  const loadImg = u => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = u; });
+  const fades = await Promise.all(urls.map(async u => typeof u === 'string' ? null : { a: await loadImg(u.a), b: await loadImg(u.b) }));
+  const vids = await Promise.all(urls.map(u => typeof u !== 'string' ? null : new Promise((res, rej) => {
     const v = document.createElement('video');
     v.crossOrigin = 'anonymous';  // これが無いと録画が空になる
     v.src = u; v.muted = true; v.playsInline = true; v.preload = 'auto';
@@ -701,7 +731,8 @@ async function joinClips(urls) {
     v.onloadedmetadata = () => res(v); v.onerror = () => rej(new Error('動画読込失敗'));
   })));
   const cv = $('cv'); const ctx = cv.getContext('2d');
-  cv.width = vids[0].videoWidth; cv.height = vids[0].videoHeight;
+  const v0 = vids.find(Boolean);
+  cv.width = v0 ? v0.videoWidth : fades[0].a.naturalWidth; cv.height = v0 ? v0.videoHeight : fades[0].a.naturalHeight;
   cv.style.display = 'block';
 
   const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
@@ -714,11 +745,15 @@ async function joinClips(urls) {
   const msg = $('msg').value.trim();
   const y = cv.height * parseFloat($('pos').value);
   // 1コマ描く（映像＋メッセージ）
-  const paint = v => {
+  const fit = (v, alpha) => {
+    const vw = v.videoWidth || v.naturalWidth, vh = v.videoHeight || v.naturalHeight;
+    const s = Math.min(cv.width / vw, cv.height / vh), w = vw * s, h = vh * s;
+    ctx.globalAlpha = alpha; ctx.drawImage(v, (cv.width - w) / 2, (cv.height - h) / 2, w, h); ctx.globalAlpha = 1;
+  };
+  const paint = (v, mix, t) => {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const s = Math.min(cv.width / v.videoWidth, cv.height / v.videoHeight);
-    const w = v.videoWidth * s, h = v.videoHeight * s;
-    ctx.drawImage(v, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+    fit(v, 1);
+    if (mix) fit(mix, t);
     if (msg) {
       const fs = Math.round(cv.height * 0.07);
       ctx.font = `bold ${fs}px "Hiragino Sans", sans-serif`;
@@ -750,9 +785,19 @@ async function joinClips(urls) {
     });
   };
   // iPhoneは再生しないと映像を読み込まないので、一瞬再生して止める
-  if (vids[0].readyState < 2) { await play(vids[0]); vids[0].pause(); }
-  await hold(vids[0], HOLD);                     // 最初の写真で静止
-  for (const v of vids) {
+  if (vids[0] && vids[0].readyState < 2) { await play(vids[0]); vids[0].pause(); }
+  await hold(vids[0] || fades[0].a, HOLD);       // 最初の写真で静止
+  for (let n = 0; n < urls.length; n++) {
+    const v = vids[n];
+    if (!v) {                                    // テイストが違う写真はクロスフェード（1秒）
+      const f = fades[n], st = performance.now();
+      await new Promise(res => {
+        const draw = () => { const t = Math.min(1, (performance.now() - st) / 1000); paint(f.a, f.b, t); t < 1 ? requestAnimationFrame(draw) : res(); };
+        draw();
+      });
+      await hold(f.b, HOLD);
+      continue;
+    }
     v.currentTime = 0; await play(v);
     await new Promise(res => {
       let last = -1, since = performance.now();
@@ -769,7 +814,7 @@ async function joinClips(urls) {
     await hold(v, HOLD);                         // 着いた写真で静止
   }
   rec.stop(); await stopped;
-  vids.forEach(v => v.remove());
+  vids.forEach(v => v && v.remove());
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
   return new File(chunks, `morphoroid.${ext}`, { type: mime.split(';')[0] });
 }
